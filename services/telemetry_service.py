@@ -15,6 +15,7 @@ import re
 import secrets
 import sqlite3
 from datetime import datetime, timezone
+from contextlib import contextmanager
 from typing import Any, Callable
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -32,7 +33,7 @@ class TelemetryStore:
     def __init__(self, database: str):
         self.database = database
         os.makedirs(os.path.dirname(os.path.abspath(database)), exist_ok=True)
-        with self.connect() as db:
+        with self.connection() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS download_aggregate (
                     day_utc TEXT NOT NULL, country_code TEXT NOT NULL,
@@ -53,6 +54,15 @@ class TelemetryStore:
         db = sqlite3.connect(self.database, timeout=10)
         db.row_factory = sqlite3.Row
         return db
+
+    @contextmanager
+    def connection(self):
+        db = self.connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def today() -> str:
