@@ -84,6 +84,8 @@ class TrustedInstitutionalOnboardingBridge:
             raise InstitutionalBridgeRejected("UNSUPPORTED_RESOURCE_TYPE")
         if not isinstance(record, dict):
             raise InstitutionalBridgeRejected("DOMAIN_RECORD_MUST_BE_OBJECT")
+        if {"tenant_id", "actor_assertion", "actor_claims", "session"} & set(record):
+            raise InstitutionalBridgeRejected("SESSION_CONTEXT_MUST_NOT_COME_FROM_DOMAIN_RECORD")
         resource_id = record.get(_RESOURCE_IDS[resource_type])
         if not isinstance(resource_id, str) or not resource_id.strip():
             raise InstitutionalBridgeRejected("DOMAIN_RESOURCE_ID_REQUIRED")
