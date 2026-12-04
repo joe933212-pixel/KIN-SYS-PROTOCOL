@@ -168,8 +168,10 @@ class TelemetryApplication:
                 remote = urlopen(Request(target, headers={"User-Agent": "KIN-SYS-Download-Gateway/1.0"}), timeout=90)
             except (HTTPError, URLError, TimeoutError, OSError):
                 return self.response(start_response, 502, {"error": "The release asset could not be retrieved"})
+            filename = urlparse(target).path.rsplit("/", 1)[-1] or "KIN-SYS-download"
+            filename = re.sub(r"[^A-Za-z0-9._-]", "_", filename)[:120]
             headers = [("Content-Type", remote.headers.get("Content-Type", "application/octet-stream")),
-                       ("Content-Disposition", 'attachment; filename="KIN-SYS-download"'),
+                       ("Content-Disposition", f'attachment; filename="{filename}"'),
                        ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff")]
             length = remote.headers.get("Content-Length")
             if length and length.isdigit():
