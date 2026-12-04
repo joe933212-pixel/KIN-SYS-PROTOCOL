@@ -87,7 +87,7 @@ class DeploymentOnboarding:
         if row is None:
             return {"onboarded": False, "step": "institution", "status": "NOT_STARTED",
                     "available_profiles": sorted(PROFILES), "sovereign_package": "SEPARATE_PACKAGE_NOT_INCLUDED"}
-        return {"onboarded": row["status"] == "ACTIVE", "step": "complete" if row["status"] == "ACTIVE" else "minah",
+        return {"onboarded": row["status"] == "ACTIVE", "step": "complete" if row["status"] == "ACTIVE" else ("activate" if row["status"] == "READY" else "minah"),
                 "status": row["status"], "deployment_id": row["deployment_id"], "profile": row["profile"],
                 "institution": {"name": row["institution_name"], "country_code": row["country_code"],
                                 "sector": row["sector"], "reference": row["institution_reference"]},
