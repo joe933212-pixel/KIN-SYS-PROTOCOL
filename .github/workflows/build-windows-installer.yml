@@ -26,6 +26,17 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Test deployment onboarding and credential lifecycle
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run onboarding tests
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "protocol-reference"
+          python -m unittest discover -s tests -p "test_deployment_onboarding.py" -v
+          if ($LASTEXITCODE -ne 0) { throw "Deployment onboarding tests failed." }
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
