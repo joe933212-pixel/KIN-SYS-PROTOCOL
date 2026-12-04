@@ -66,8 +66,7 @@ class DeploymentOnboarding:
                     activated_at TEXT
                 );
                 CREATE TABLE IF NOT EXISTS deployment_credential (
-                    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-                    key_id TEXT NOT NULL UNIQUE,
+                    key_id TEXT PRIMARY KEY,
                     key_digest TEXT NOT NULL,
                     key_fingerprint TEXT NOT NULL,
                     created_at TEXT NOT NULL,
@@ -84,7 +83,7 @@ class DeploymentOnboarding:
     def status(self) -> dict[str, Any]:
         with self._connect() as db:
             row = db.execute("SELECT * FROM onboarding WHERE singleton=1").fetchone()
-            credential = db.execute("SELECT key_id,key_fingerprint,created_at,revoked_at FROM deployment_credential WHERE singleton=1").fetchone()
+            credential = db.execute("SELECT key_id,key_fingerprint,created_at,revoked_at FROM deployment_credential WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").fetchone()
         if row is None:
             return {"onboarded": False, "step": "institution", "status": "NOT_STARTED",
                     "available_profiles": sorted(PROFILES), "sovereign_package": "SEPARATE_PACKAGE_NOT_INCLUDED"}
@@ -161,7 +160,7 @@ class DeploymentOnboarding:
                 self.key_file.chmod(0o600)
             except OSError:
                 pass
-            db.execute("""INSERT INTO deployment_credential VALUES (1,?,?,?,?,NULL)""",
+            db.execute("""INSERT INTO deployment_credential VALUES (?,?,?,?,NULL)""",
                        (key_id, digest, fingerprint, _now()))
             db.execute("UPDATE onboarding SET status='ACTIVE',activated_at=? WHERE singleton=1", (_now(),))
         result = self.status()
@@ -174,21 +173,20 @@ class DeploymentOnboarding:
             return False
         digest = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
         with self._connect() as db:
-            row = db.execute("SELECT key_digest,revoked_at FROM deployment_credential WHERE singleton=1").fetchone()
+            row = db.execute("SELECT key_digest,revoked_at FROM deployment_credential WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").fetchone()
         return bool(row and row["revoked_at"] is None and secrets.compare_digest(digest, row["key_digest"]))
 
     def rotate_key(self) -> dict[str, Any]:
         with self._connect() as db:
-            row = db.execute("SELECT key_id FROM deployment_credential WHERE singleton=1").fetchone()
+            row = db.execute("SELECT key_id FROM deployment_credential WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").fetchone()
             if row is None:
                 raise ValueError("Activate the deployment before rotating its key.")
             secret = secrets.token_urlsafe(32)
             key_id = "KS-KEY-" + uuid.uuid4().hex.upper()
             digest = hashlib.sha256(secret.encode("utf-8")).hexdigest()
             fingerprint = hashlib.sha256(("KIN-SYS-DEPLOYMENT-KEY:" + secret).encode("utf-8")).hexdigest()
-            db.execute("UPDATE deployment_credential SET revoked_at=? WHERE singleton=1", (_now(),))
-            db.execute("DELETE FROM deployment_credential WHERE singleton=1")
-            db.execute("INSERT INTO deployment_credential VALUES (1,?,?,?,?,NULL)", (key_id, digest, fingerprint, _now()))
+            db.execute("UPDATE deployment_credential SET revoked_at=? WHERE key_id=?", (_now(), row["key_id"]))
+            db.execute("INSERT INTO deployment_credential VALUES (?,?,?,?,NULL)", (key_id, digest, fingerprint, _now()))
             self.key_file.write_text(secret + "\n", encoding="utf-8")
             try: self.key_file.chmod(0o600)
             except OSError: pass
