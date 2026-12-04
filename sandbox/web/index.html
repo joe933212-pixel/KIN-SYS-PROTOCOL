@@ -20,7 +20,19 @@
 </header>
 <main class="wrap">
   <div class="banner"><strong>Sandbox boundary.</strong> This is a local synthetic test environment, not a production deployment. Identity and authority checks are simulated, MINAH is deterministic/mock, and no bank, payment rail, government registry, legal source, external AI model or remote institution is contacted. A PASSED decision is not a real-world approval or proof that an external effect occurred.</div>
-  <section class="card" id="deploymentCard" style="margin-bottom:18px"><h2>Local deployment identity</h2><div id="deploymentSummary" class="muted">Loading deployment record…</div><p class="muted"><a href="/onboarding">Open onboarding / deployment setup</a> · Deployment records and keys remain on this computer in this reference build.</p></section>
+  <section class="card" id="deploymentCard" style="margin-bottom:18px">
+    <h2>Local deployment identity and key administration</h2>
+    <div id="deploymentSummary" class="muted">Loading deployment record…</div>
+    <p class="muted"><a href="/onboarding">Open onboarding / deployment setup</a> · Deployment records and keys remain on this computer in this reference build.</p>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;font-weight:700">Rotate deployment bootstrap key</summary>
+      <p class="muted">Enter the currently active key to authorise rotation. The old key is revoked immediately. The replacement is displayed once and is not stored by this page.</p>
+      <label for="currentDeploymentKey">Current deployment key</label>
+      <input id="currentDeploymentKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the active deployment key">
+      <div class="actions"><button id="rotateDeploymentKey" type="button">Rotate key</button><button id="copyReplacementKey" class="secondary" type="button" disabled>Copy replacement key</button></div>
+      <pre id="deploymentKeyResult" aria-live="polite">No key rotation performed.</pre>
+    </details>
+  </section>
   <div class="grid">
     <section class="card">
       <h2>Governed instruction</h2>
@@ -132,6 +144,29 @@ async function inspect(){
  try{const result=await request("/protocol/operations/"+encodeURIComponent(id));$("output").textContent=JSON.stringify(result,null,2);setStatus("Operation record loaded","pass")}
  catch(error){setStatus("Inspection failed: "+error.message,"fail")}
 }
+let replacementDeploymentKey="";
+async function rotateDeploymentKey(){
+ const current=$("currentDeploymentKey").value;
+ if(!current){$("deploymentKeyResult").textContent="Enter the current active key first.";return}
+ $("rotateDeploymentKey").disabled=true;
+ try{
+  const response=await fetch("/deployment/key/rotate",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+current},body:"{}"});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error?.message||"Key rotation failed");
+  replacementDeploymentKey=result.one_time_key||"";
+  $("deploymentKeyResult").textContent=JSON.stringify({deployment_id:result.deployment_id,status:result.status,credential:result.credential,one_time_key:replacementDeploymentKey,key_warning:result.key_warning},null,2);
+  $("copyReplacementKey").disabled=!replacementDeploymentKey;
+  $("currentDeploymentKey").value="";
+  setStatus("Deployment key rotated. The previous key is revoked.","pass");
+ }catch(error){$("deploymentKeyResult").textContent=error.message;setStatus("Key rotation failed: "+error.message,"fail")}
+ finally{$("rotateDeploymentKey").disabled=false}
+}
+$("rotateDeploymentKey").addEventListener("click",rotateDeploymentKey);
+$("copyReplacementKey").addEventListener("click",async()=>{
+ if(!replacementDeploymentKey)return;
+ try{await navigator.clipboard.writeText(replacementDeploymentKey);setStatus("Replacement key copied. Store it securely.","pass")}
+ catch(error){setStatus("Clipboard access unavailable; copy the one-time key from the result panel.","pending")}
+});
 $("submit").addEventListener("click",()=>submit(false));
 $("deny").addEventListener("click",()=>submit(true));
 $("inspect").addEventListener("click",inspect);
