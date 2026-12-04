@@ -70,7 +70,7 @@ class TelemetryStore:
 
     def record_completed_download(self, country: str, family: str, version: str) -> None:
         day = self.today()
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute("""INSERT INTO download_aggregate VALUES (?,?,?,?,1)
                 ON CONFLICT(day_utc,country_code,package_family,version)
                 DO UPDATE SET completed_downloads=completed_downloads+1""",
@@ -78,7 +78,7 @@ class TelemetryStore:
 
     def register_deployment(self, deployment_id: str, country: str, family: str, version: str) -> None:
         day = self.today()
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute("""INSERT INTO deployment_registry
                 VALUES (?,?,?,?, 'ACTIVE', ?, ?)
                 ON CONFLICT(deployment_id) DO UPDATE SET
@@ -87,7 +87,7 @@ class TelemetryStore:
                 (deployment_id, country, family, version, day, day))
 
     def metrics(self) -> dict[str, Any]:
-        with self.connect() as db:
+        with self.connection() as db:
             downloads = [dict(row) for row in db.execute("""SELECT day_utc,country_code,package_family,version,
                 SUM(completed_downloads) AS completed_downloads FROM download_aggregate
                 GROUP BY day_utc,country_code,package_family,version ORDER BY day_utc DESC,country_code""")]
