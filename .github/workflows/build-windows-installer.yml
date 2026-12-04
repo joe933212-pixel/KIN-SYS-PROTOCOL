@@ -7,8 +7,6 @@ on:
       - feat/kin-sys-windows-installable-app
     tags:
       - "v*"
-    paths-ignore:
-      - "**.md"
   workflow_dispatch:
 
 permissions:
@@ -59,9 +57,9 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup --yes --no-progress
-          if (-not (Test-Path "`$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe")) {
-            throw "Inno Setup compiler was not installed."
-          }
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $compiler = Join-Path $pf86 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler was not installed at $compiler" }
 
       - name: Create installer
         shell: pwsh
