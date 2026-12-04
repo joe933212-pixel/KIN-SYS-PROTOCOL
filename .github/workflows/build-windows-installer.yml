@@ -35,20 +35,25 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish desktop/KinSysDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o build/payload
+          if ($LASTEXITCODE -ne 0) { throw "Desktop host publish failed." }
+          if (-not (Test-Path "build/payload/KIN-SYS.exe")) { throw "Desktop executable was not published." }
 
       - name: Build portable protocol runtime
         shell: pwsh
         run: |
-          .\scripts\package-portable-windows.ps1 -OutputDirectory build/portable
+          .\\scripts\\package-portable-windows.ps1 -OutputDirectory build/portable
+          if ($LASTEXITCODE -ne 0) { throw "Portable runtime packaging failed." }
           $zip = "build/portable/KIN-SYS-Portable-Windows-x64.zip"
+          if (-not (Test-Path $zip)) { throw "Portable runtime archive missing: $zip" }
           New-Item -ItemType Directory -Path "build/payload/portable" -Force | Out-Null
           Expand-Archive -LiteralPath $zip -DestinationPath "build/payload/portable" -Force
 
       - name: Download and verify WebView2 offline runtime
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Path "build" -Force | Out-Null
           $url = "https://go.microsoft.com/fwlink/p/?LinkId=2099617"
-          $path = "build/payload/webview2-standalone.exe"
+          $path = "build/webview2-standalone.exe"
           Invoke-WebRequest -Uri $url -OutFile $path
           $signature = Get-AuthenticodeSignature -FilePath $path
           if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
@@ -60,18 +65,19 @@ jobs:
         run: |
           choco install innosetup --yes --no-progress
           $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-          $compiler = Join-Path $pf86 'Inno Setup 6\ISCC.exe'
+          $compiler = Join-Path $pf86 'Inno Setup 6\\ISCC.exe'
           if (-not (Test-Path $compiler)) { throw "Inno Setup compiler was not installed at $compiler" }
 
       - name: Create installer
         shell: pwsh
         run: |
           $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-          $compiler = Join-Path $pf86 'Inno Setup 6\ISCC.exe'
-          & $compiler "/DPayloadDir=build\payload" "installer\KIN-SYS-Setup.iss"
+          $compiler = Join-Path $pf86 'Inno Setup 6\\ISCC.exe'
+          $payload = (Resolve-Path "build/payload").Path
+          & $compiler "/DPayloadDir=$payload" "installer\\KIN-SYS-Setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
           $installer = "build/installer/KIN-SYS-Setup-Windows-x64.exe"
-          if (-not (Test-Path $installer)) { throw "Installer output was not created." }
+          if (-not (Test-Path $installer)) { throw "Installer output was not created at $installer" }
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content "$installer.sha256" "$hash  KIN-SYS-Setup-Windows-x64.exe" -Encoding ASCII
 
