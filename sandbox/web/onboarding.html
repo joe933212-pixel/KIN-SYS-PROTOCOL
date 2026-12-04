@@ -8,7 +8,7 @@
 <main class="wrap"><div class="steps"><span class="step active" id="s1">1 · Institution</span><span class="step" id="s2">2 · MINAH</span><span class="step" id="s3">3 · Deployment key</span><span class="step" id="s4">4 · Ready</span></div>
 <div class="note"><strong>Deployment and privacy boundary.</strong> This Windows reference package does not contact a central KIN-SYS server, register your institution remotely or collect personal identities. Your deployment record and bootstrap key remain on this computer. Download geography and aggregate download counts require a separately operated download gateway/CDN; they are not inferred by this offline onboarding screen. Sovereign deployment is a separate package and is not included here.</div>
 <section class="card" id="institution"><h2>Step 1 — Institution and deployment profile</h2><div class="grid">
-<div><label>Deployment profile</label><select id="profile"><option value="personal">Personal</option><option value="enterprise">Enterprise</option><option value="institutional">Institutional</option></select></div>
+<div><label>Deployment profile</label><input id="profile" value="institutional" readonly></div>
 <div><label>Institution / deployment name</label><input id="name" placeholder="e.g. Example Financial Institution"></div>
 <div><label>Country / jurisdiction</label><select id="country"><option value="UG">Uganda</option><option value="KE">Kenya</option><option value="TZ">Tanzania</option><option value="RW">Rwanda</option><option value="BI">Burundi</option><option value="SS">South Sudan</option><option value="ET">Ethiopia</option><option value="OTHER">Other</option></select></div>
 <div><label>Sector</label><input id="sector" placeholder="e.g. Financial services, trade, personal"></div>
