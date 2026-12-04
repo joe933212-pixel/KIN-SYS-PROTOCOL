@@ -176,7 +176,7 @@ def create_sandbox_app(data_dir: str | Path | None = None) -> PortableSandboxApp
                 os.chmod(database, 0o600)
             except OSError:
                 pass
-    onboarding = DeploymentOnboarding(folder / "deployment.sqlite3", folder / "deployment.key")
+    onboarding = DeploymentOnboarding(folder / "deployment.sqlite3")
     return PortableSandboxApplication(api_app, onboarding)
 
 
