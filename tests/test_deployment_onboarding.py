@@ -9,7 +9,7 @@ class DeploymentOnboardingTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
-        self.service = DeploymentOnboarding(root / "deployment.sqlite3", root / "deployment.key")
+        self.service = DeploymentOnboarding(root / "deployment.sqlite3")
 
     def tearDown(self):
         self.temp.cleanup()
