@@ -40,13 +40,18 @@ class PortableSandboxTests(unittest.TestCase):
         body = b"".join(self.app(environ, start_response))
         return captured, body
 
-    def test_dashboard_is_served_without_external_assets(self):
-        response, body = self.request("/")
+    def test_first_run_onboarding_is_served_without_external_assets(self):
+        response, body = self.request("/onboarding")
         self.assertEqual(response["status"], 200)
         self.assertIn(b"KIN-SYS", body)
-        self.assertIn(b"Local Test Sandbox", body)
+        self.assertIn(b"initialise this deployment", body)
         self.assertEqual(response["headers"]["X-Frame-Options"], "DENY")
         self.assertEqual(response["headers"]["Cache-Control"], "no-store")
+
+    def test_root_redirects_to_onboarding_before_activation(self):
+        response, _ = self.request("/")
+        self.assertEqual(response["status"], 302)
+        self.assertEqual(response["headers"]["Location"], "/onboarding")
 
     def test_api_health_is_delegated_to_reference_service(self):
         response, body = self.request("/system/health")
@@ -56,7 +61,7 @@ class PortableSandboxTests(unittest.TestCase):
         self.assertEqual(payload["service"], "kin-sys-prototype")
 
     def test_sandbox_uses_separate_persistent_local_stores(self):
-        expected = {"cee.sqlite3", "ivm.sqlite3", "ingress.sqlite3"}
+        expected = {"cee.sqlite3", "ivm.sqlite3", "ingress.sqlite3", "deployment.sqlite3"}
         self.assertEqual({p.name for p in Path(self.temp.name).iterdir()}, expected)
 
     def test_dashboard_rejects_non_get_methods(self):
