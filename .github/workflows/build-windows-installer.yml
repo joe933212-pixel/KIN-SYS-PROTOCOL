@@ -75,12 +75,31 @@ jobs:
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content "$installer.sha256" "$hash  KIN-SYS-Setup-Windows-x64.exe" -Encoding ASCII
 
-      - name: Smoke test desktop package contents
+      - name: Smoke test packaged local runtime
         shell: pwsh
         run: |
+          $root = (Resolve-Path "build/payload/portable").Path
+          $python = Join-Path $root "runtime/python.exe"
           if (-not (Test-Path "build/payload/KIN-SYS.exe")) { throw "Desktop host missing." }
-          if (-not (Test-Path "build/payload/portable/runtime/python.exe")) { throw "Bundled Python missing." }
-          if (-not (Test-Path "build/payload/portable/sandbox/portable_server.py")) { throw "Local protocol service missing." }
+          if (-not (Test-Path $python)) { throw "Bundled Python missing." }
+          if (-not (Test-Path (Join-Path $root "sandbox/portable_server.py"))) { throw "Local protocol service missing." }
+          $env:KIN_SYS_SANDBOX_PORT = "18765"
+          $env:KIN_SYS_SANDBOX_DATA_DIR = Join-Path $env:RUNNER_TEMP "kin-sys-installer-smoke-data"
+          $server = Start-Process -FilePath $python -ArgumentList @("-I", "sandbox/portable_server.py") -WorkingDirectory $root -PassThru -WindowStyle Hidden
+          $healthy = $false
+          try {
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($server.HasExited) { throw "Packaged KIN-SYS service exited during smoke test." }
+              try {
+                $response = Invoke-RestMethod -Uri "http://127.0.0.1:18765/system/health" -TimeoutSec 2
+                if ($response) { $healthy = $true; break }
+              } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $healthy) { throw "Packaged KIN-SYS service failed local health check." }
+            Write-Host "Packaged local KIN-SYS service passed health check."
+          } finally {
+            if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force }
+          }
           if (-not (Test-Path "build/installer/KIN-SYS-Setup-Windows-x64.exe.sha256")) { throw "Installer checksum missing." }
 
       - name: Upload Windows installer
@@ -93,12 +112,24 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: KIN-SYS-Setup-Windows-x64
+          path: dist/installer
+
       - name: Attach installer to tagged GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/installer/KIN-SYS-Setup-Windows-x64.exe
-            build/installer/KIN-SYS-Setup-Windows-x64.exe.sha256
+            dist/installer/KIN-SYS-Setup-Windows-x64.exe
+            dist/installer/KIN-SYS-Setup-Windows-x64.exe.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
