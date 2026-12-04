@@ -3,7 +3,7 @@
 #define AppPublisher "Joel Kagoro · Kin Tech (U) Ltd"
 #define AppExeName "KIN-SYS.exe"
 #ifndef PayloadDir
-  #define PayloadDir "build\payload"
+  #define PayloadDir "..\\build\\payload"
 #endif
 
 [Setup]
@@ -12,18 +12,18 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
 AppCopyright=Copyright © 2026 Joel Kagoro
-DefaultDirName={localappdata}\Programs\KIN-SYS
+DefaultDirName={localappdata}\\Programs\\KIN-SYS
 DefaultGroupName=KIN-SYS Protocol
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
-OutputDir=build\installer
+OutputDir=..\\build\\installer
 OutputBaseFilename=KIN-SYS-Setup-Windows-x64
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\{#AppExeName}
+UninstallDisplayIcon={app}\\{#AppExeName}
 SetupLogging=yes
 CloseApplications=force
 RestartApplications=no
@@ -36,19 +36,16 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#PayloadDir}\webview2-standalone.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "{#PayloadDir}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\\build\\webview2-standalone.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
-Name: "{group}\KIN-SYS Protocol"; Filename: "{app}\{#AppExeName}"
-Name: "{autodesktop}\KIN-SYS Protocol"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+Name: "{group}\\KIN-SYS Protocol"; Filename: "{app}\\{#AppExeName}"
+Name: "{autodesktop}\\KIN-SYS Protocol"; Filename: "{app}\\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{tmp}\webview2-standalone.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft WebView2 runtime…"; Flags: runhidden waituntilterminated
-Filename: "{app}\{#AppExeName}"; Description: "Launch KIN-SYS Protocol"; Flags: postinstall nowait skipifsilent
-
-[UninstallDelete]
-; User data is intentionally preserved under LocalAppData\KIN-SYS.
+Filename: "{tmp}\\webview2-standalone.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft WebView2 runtime…"; Flags: runhidden waituntilterminated
+Filename: "{app}\\{#AppExeName}"; Description: "Launch KIN-SYS Protocol"; Flags: postinstall nowait skipifsilent
 
 [Code]
 function InitializeSetup(): Boolean;
