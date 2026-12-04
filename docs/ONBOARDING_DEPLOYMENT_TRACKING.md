@@ -8,6 +8,10 @@ The installed application is the installer and operator entry point for a locall
 
 This specification extends the existing installable Windows shell. It does not authorise changes to `main`, merge the installer PR, or publish a release.
 
+## Local deployment key administration
+
+The local workspace includes a key-rotation control. An administrator enters the currently active bootstrap bearer key; the local runtime verifies it, revokes it, issues a replacement 256-bit key, and returns the replacement once. The browser does not persist the key. The old key immediately stops authorising further rotation requests. This is a local reference credential lifecycle only; it is not a production public-key identity or remote registration mechanism.
+
 ## Current implementation status (PR #12)
 
 The current Windows institutional reference package now contains a first-run wizard that persists and resumes local institution/deployment setup, records a declared MINAH owner/mandate/authority boundary, creates a unique Deployment ID, and issues a random 256-bit one-time bootstrap bearer key. Only the key digest and fingerprint are persisted; plaintext is shown once and is not stored by the onboarding module. Key rotation invalidates the prior key and retains its revocation record.
