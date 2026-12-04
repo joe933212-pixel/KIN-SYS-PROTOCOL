@@ -1,0 +1,141 @@
+name: Build KIN-SYS Windows desktop installer
+
+on:
+  push:
+    branches:
+      - main
+      - feat/kin-sys-windows-installable-app
+    tags:
+      - "v*"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kin-sys-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build self-contained desktop host
+        shell: pwsh
+        run: |
+          dotnet publish desktop/KinSysDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o build/payload
+          if ($LASTEXITCODE -ne 0) { throw "Desktop host publish failed." }
+          if (-not (Test-Path "build/payload/KIN-SYS.exe")) { throw "Desktop executable was not published." }
+
+      - name: Build portable protocol runtime
+        shell: pwsh
+        run: |
+          .\\scripts\\package-portable-windows.ps1 -OutputDirectory build/portable
+          if ($LASTEXITCODE -ne 0) { throw "Portable runtime packaging failed." }
+          $zip = "build/portable/KIN-SYS-Portable-Windows-x64.zip"
+          if (-not (Test-Path $zip)) { throw "Portable runtime archive missing: $zip" }
+          New-Item -ItemType Directory -Path "build/payload/portable" -Force | Out-Null
+          Expand-Archive -LiteralPath $zip -DestinationPath "build/payload/portable" -Force
+
+      - name: Download and verify WebView2 offline runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "build" -Force | Out-Null
+          $url = "https://go.microsoft.com/fwlink/p/?LinkId=2099617"
+          $path = "build/webview2-standalone.exe"
+          Invoke-WebRequest -Uri $url -OutFile $path
+          $signature = Get-AuthenticodeSignature -FilePath $path
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
+            throw "WebView2 installer signature validation failed."
+          }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $compiler = Join-Path $pf86 'Inno Setup 6\\ISCC.exe'
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler was not installed at $compiler" }
+
+      - name: Create installer
+        shell: pwsh
+        run: |
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $compiler = Join-Path $pf86 'Inno Setup 6\\ISCC.exe'
+          $payload = (Resolve-Path "build/payload").Path
+          & $compiler "/DPayloadDir=$payload" "installer\\KIN-SYS-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+          $installer = "build/installer/KIN-SYS-Setup-Windows-x64.exe"
+          if (-not (Test-Path $installer)) { throw "Installer output was not created at $installer" }
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content "$installer.sha256" "$hash  KIN-SYS-Setup-Windows-x64.exe" -Encoding ASCII
+
+      - name: Smoke test packaged local runtime
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "build/payload/portable").Path
+          $python = Join-Path $root "runtime/python.exe"
+          if (-not (Test-Path "build/payload/KIN-SYS.exe")) { throw "Desktop host missing." }
+          if (-not (Test-Path $python)) { throw "Bundled Python missing." }
+          if (-not (Test-Path (Join-Path $root "sandbox/portable_server.py"))) { throw "Local protocol service missing." }
+          $env:KIN_SYS_SANDBOX_PORT = "18765"
+          $env:KIN_SYS_SANDBOX_DATA_DIR = Join-Path $env:RUNNER_TEMP "kin-sys-installer-smoke-data"
+          $server = Start-Process -FilePath $python -ArgumentList @("-I", "sandbox/portable_server.py") -WorkingDirectory $root -PassThru -WindowStyle Hidden
+          $healthy = $false
+          try {
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($server.HasExited) { throw "Packaged KIN-SYS service exited during smoke test." }
+              try {
+                $response = Invoke-RestMethod -Uri "http://127.0.0.1:18765/system/health" -TimeoutSec 2
+                if ($response) { $healthy = $true; break }
+              } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $healthy) { throw "Packaged KIN-SYS service failed local health check." }
+            Write-Host "Packaged local KIN-SYS service passed health check."
+          } finally {
+            if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force }
+          }
+          if (-not (Test-Path "build/installer/KIN-SYS-Setup-Windows-x64.exe.sha256")) { throw "Installer checksum missing." }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: KIN-SYS-Setup-Windows-x64
+          path: |
+            build/installer/KIN-SYS-Setup-Windows-x64.exe
+            build/installer/KIN-SYS-Setup-Windows-x64.exe.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: KIN-SYS-Setup-Windows-x64
+          path: dist/installer
+
+      - name: Attach installer to tagged GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/installer/KIN-SYS-Setup-Windows-x64.exe
+            dist/installer/KIN-SYS-Setup-Windows-x64.exe.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
