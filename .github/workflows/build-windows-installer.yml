@@ -33,9 +33,11 @@ jobs:
       - name: Run onboarding tests
         shell: pwsh
         run: |
-          $env:PYTHONPATH = "protocol-reference"
+          $env:PYTHONPATH = "protocol-reference;services"
           python -m unittest discover -s tests -p "test_deployment_onboarding.py" -v
           if ($LASTEXITCODE -ne 0) { throw "Deployment onboarding tests failed." }
+          python -m unittest discover -s tests -p "test_telemetry_service.py" -v
+          if ($LASTEXITCODE -ne 0) { throw "Telemetry service tests failed." }
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -100,6 +102,8 @@ jobs:
           if (-not (Test-Path "build/payload/KIN-SYS.exe")) { throw "Desktop host missing." }
           if (-not (Test-Path $python)) { throw "Bundled Python missing." }
           if (-not (Test-Path (Join-Path $root "sandbox/portable_server.py"))) { throw "Local protocol service missing." }
+          if (-not (Test-Path (Join-Path $root "sandbox/web/onboarding.html"))) { throw "First-run onboarding page missing." }
+          if (-not (Test-Path (Join-Path $root "protocol-reference/deployment_onboarding.py"))) { throw "Deployment onboarding module missing." }
           $env:KIN_SYS_SANDBOX_PORT = "18765"
           $env:KIN_SYS_SANDBOX_DATA_DIR = Join-Path $env:RUNNER_TEMP "kin-sys-installer-smoke-data"
           $server = Start-Process -FilePath $python -ArgumentList @("-I", "sandbox/portable_server.py") -WorkingDirectory $root -PassThru -WindowStyle Hidden
@@ -109,7 +113,9 @@ jobs:
               if ($server.HasExited) { throw "Packaged KIN-SYS service exited during smoke test." }
               try {
                 $response = Invoke-RestMethod -Uri "http://127.0.0.1:18765/system/health" -TimeoutSec 2
-                if ($response) { $healthy = $true; break }
+                $onboarding = Invoke-RestMethod -Uri "http://127.0.0.1:18765/onboarding/status" -TimeoutSec 2
+                $page = Invoke-WebRequest -Uri "http://127.0.0.1:18765/onboarding" -TimeoutSec 2
+                if ($response -and $onboarding.status -eq "NOT_STARTED" -and $page.StatusCode -eq 200) { $healthy = $true; break }
               } catch { Start-Sleep -Milliseconds 500 }
             }
             if (-not $healthy) { throw "Packaged KIN-SYS service failed local health check." }
