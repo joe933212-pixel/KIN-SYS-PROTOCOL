@@ -108,6 +108,23 @@ class PortableSandboxApplication:
             except Exception:
                 return self._json(start_response, 500, {"error": {"code": "ONBOARDING_ERROR", "message": "The onboarding action could not be completed."}})
 
+        if path == "/deployment/status" and method == "GET":
+            return self._json(start_response, 200, self.onboarding.status())
+        if path == "/deployment/key/rotate" and method == "POST":
+            auth = environ.get("HTTP_AUTHORIZATION", "")
+            supplied = auth[7:] if auth.startswith("Bearer ") else ""
+            if not self.onboarding.verify_key(supplied):
+                return self._json(start_response, 403, {"error": {"code": "DEPLOYMENT_KEY_INVALID", "message": "A valid active deployment key is required."}})
+            try:
+                payload = self._read_json(environ)
+                if payload:
+                    raise ValueError("Key rotation does not accept request fields.")
+                return self._json(start_response, 200, self.onboarding.rotate_key())
+            except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                return self._json(start_response, 422, {"error": {"code": "KEY_ROTATION_VALIDATION", "message": str(exc)[:200]}})
+            except Exception:
+                return self._json(start_response, 500, {"error": {"code": "KEY_ROTATION_ERROR", "message": "The deployment key could not be rotated."}})
+
         return self.api_app(environ, start_response)
 
     def _static(self, filename: str, start_response: Callable):
