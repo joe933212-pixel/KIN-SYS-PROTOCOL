@@ -151,9 +151,6 @@ class DeploymentOnboarding:
             key_id = "KS-KEY-" + uuid.uuid4().hex.upper()
             digest = hashlib.sha256(secret.encode("utf-8")).hexdigest()
             fingerprint = hashlib.sha256(("KIN-SYS-DEPLOYMENT-KEY:" + secret).encode("utf-8")).hexdigest()
-            try:
-            except OSError:
-                pass
             db.execute("""INSERT INTO deployment_credential VALUES (?,?,?,?,NULL)""",
                        (key_id, digest, fingerprint, _now()))
             db.execute("UPDATE onboarding SET status='ACTIVE',activated_at=? WHERE singleton=1", (_now(),))
