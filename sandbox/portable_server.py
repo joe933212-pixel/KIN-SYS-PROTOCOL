@@ -73,13 +73,16 @@ class PortableSandboxApplication:
         method = environ.get("REQUEST_METHOD", "GET").upper()
 
         if path in {"/", "/dashboard"} and method == "GET":
-            if path == "/" and not self.onboarding.status()["onboarded"]:
+            if not self.onboarding.status()["onboarded"]:
                 start_response("302 Found", [("Location", "/onboarding"), ("Cache-Control", "no-store"), ("Content-Length", "0")])
                 return [b""]
-            if path == "/" and self.onboarding.status()["onboarded"]:
+            if path == "/":
                 start_response("302 Found", [("Location", "/dashboard"), ("Cache-Control", "no-store"), ("Content-Length", "0")])
                 return [b""]
             return self._static("index.html", start_response)
+
+        if path.startswith("/protocol/") and not self.onboarding.status()["onboarded"]:
+            return self._json(start_response, 403, {"error": {"code": "ONBOARDING_REQUIRED", "message": "Complete local deployment onboarding before using protocol routes."}})
         if path == "/onboarding" and method == "GET":
             return self._static("onboarding.html", start_response)
 
