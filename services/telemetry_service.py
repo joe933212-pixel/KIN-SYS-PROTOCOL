@@ -16,6 +16,9 @@ import secrets
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Callable
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
 from urllib.parse import parse_qs
 
 _ID = re.compile(r"^[A-Z0-9][A-Z0-9._:-]{5,95}$")
@@ -91,13 +94,14 @@ class TelemetryStore:
 
 class TelemetryApplication:
     def __init__(self, store: TelemetryStore, ingest_token: str, admin_token: str,
-                 geo_header: str = "HTTP_CF_IPCOUNTRY"):
+                 geo_header: str = "HTTP_CF_IPCOUNTRY", download_manifest: dict[str, str] | None = None):
         self.store = store
         self.ingest_token = ingest_token
         self.admin_token = admin_token
         if not re.fullmatch(r"HTTP_[A-Z0-9_]+", geo_header):
             raise ValueError("Geo header must be a WSGI HTTP_* header name.")
         self.geo_header = geo_header
+        self.download_manifest = download_manifest or {}
 
     @staticmethod
     def response(start: Callable, status: int, payload: dict[str, Any]):
@@ -137,6 +141,47 @@ class TelemetryApplication:
 
     def __call__(self, environ: dict[str, Any], start_response: Callable):
         method, path = environ.get("REQUEST_METHOD", "GET"), environ.get("PATH_INFO", "/")
+        if path.startswith("/download/"):
+            if method != "GET":
+                return self.response(start_response, 405, {"error": "GET required"})
+            parts = path.strip("/").split("/")
+            if len(parts) != 3:
+                return self.response(start_response, 404, {"error": "Unknown download"})
+            family, version = parts[1], parts[2]
+            target = self.download_manifest.get(f"{family}:{version}")
+            if family not in _ALLOWED_FAMILIES or not target:
+                return self.response(start_response, 404, {"error": "Package version not found"})
+            parsed = urlparse(target)
+            if parsed.scheme != "https" or not parsed.netloc:
+                return self.response(start_response, 500, {"error": "Download manifest must contain HTTPS asset URLs"})
+            try:
+                remote = urlopen(Request(target, headers={"User-Agent": "KIN-SYS-Download-Gateway/1.0"}), timeout=90)
+            except (HTTPError, URLError, TimeoutError, OSError):
+                return self.response(start_response, 502, {"error": "The release asset could not be retrieved"})
+            headers = [("Content-Type", remote.headers.get("Content-Type", "application/octet-stream")),
+                       ("Content-Disposition", 'attachment; filename="KIN-SYS-download"'),
+                       ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff")]
+            length = remote.headers.get("Content-Length")
+            if length and length.isdigit():
+                headers.append(("Content-Length", length))
+            start_response("200 OK", headers)
+            country = environ.get(self.geo_header, "XX").upper()
+            if not re.fullmatch(r"[A-Z]{2}", country) or country in {"T1", "A1", "A2"}:
+                country = "XX"
+            def stream_asset():
+                completed = False
+                try:
+                    while True:
+                        chunk = remote.read(1024 * 1024)
+                        if not chunk:
+                            completed = True
+                            break
+                        yield chunk
+                finally:
+                    remote.close()
+                if completed:
+                    self.store.record_completed_download(country, family, version)
+            return stream_asset()
         if path in {"/v1/download-complete", "/v1/deployments/register"}:
             if method != "POST":
                 return self.response(start_response, 405, {"error": "POST required"})
@@ -178,5 +223,11 @@ def create_app(database: str | None = None) -> TelemetryApplication:
     if len(ingest) < 32 or len(admin) < 32:
         raise RuntimeError("Set separate KIN-SYS telemetry ingest and admin tokens of at least 32 characters.")
     path = database or os.environ.get("KIN_SYS_TELEMETRY_DB", "kin-sys-telemetry.sqlite3")
+    try:
+        manifest = json.loads(os.environ.get("KIN_SYS_DOWNLOAD_MANIFEST", "{}"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("KIN_SYS_DOWNLOAD_MANIFEST must be valid JSON.") from exc
+    if not isinstance(manifest, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in manifest.items()):
+        raise RuntimeError("KIN_SYS_DOWNLOAD_MANIFEST must map package:version keys to HTTPS asset URLs.")
     return TelemetryApplication(TelemetryStore(path), ingest, admin,
-                                 os.environ.get(_GEO_HEADER_ENV, "HTTP_CF_IPCOUNTRY"))
+                                 os.environ.get(_GEO_HEADER_ENV, "HTTP_CF_IPCOUNTRY"), manifest)
