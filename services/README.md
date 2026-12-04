@@ -14,11 +14,12 @@ It does **not** store names, email addresses, user IDs, client IP addresses, pre
 
 ## Required deployment configuration
 
-Set three separate secrets/configuration values:
+Set three separate secrets/configuration values and a release manifest:
 
 - `KIN_SYS_TELEMETRY_INGEST_TOKEN`: at least 32 random characters; used only by the download gateway and deployment registration client.
 - `KIN_SYS_TELEMETRY_ADMIN_TOKEN`: at least 32 random characters; used only by the operator dashboard/API.
 - `KIN_SYS_TELEMETRY_GEO_HEADER`: trusted WSGI header name, default `HTTP_CF_IPCOUNTRY` for Cloudflare.
+- `KIN_SYS_DOWNLOAD_MANIFEST`: JSON object mapping `package:version` to an HTTPS release asset URL, for example `{"institutional:0.3.0":"https://github.com/owner/repo/releases/download/v0.3.0/KIN-SYS-Setup-Windows-x64.exe"}`.
 
 The reverse proxy must remove any client-supplied country header and set its own GeoIP country result. Never trust a country header from arbitrary direct internet clients. Restrict the service so only the trusted gateway can reach the ingest endpoints.
 
@@ -26,7 +27,8 @@ Run with a production WSGI server, TLS, persistent encrypted storage and network
 
 ## Endpoints
 
-- `POST /v1/download-complete` — gateway-only event emitted after the download response has completed; JSON: `{"package_family":"institutional","version":"0.3.0"}`.
+- `GET /download/{package_family}/{version}` — streams the configured release asset through the gateway and increments the aggregate only after the client consumes the complete response.
+- `POST /v1/download-complete` — gateway-only event for a separately operated gateway that reports a completed transfer; JSON: `{"package_family":"institutional","version":"0.3.0"}`.
 - `POST /v1/deployments/register` — gateway/client-only pseudonymous deployment registration; JSON: `{"deployment_id":"KS-DEP-...","package_family":"institutional","version":"0.3.0"}`.
 - `GET /admin/metrics` — administrator-only aggregate report.
 
@@ -34,7 +36,7 @@ All ingest endpoints require `Authorization: Bearer <ingest-token>`; the metrics
 
 ## Important measurement boundary
 
-A download is counted only when the trusted download gateway reports that it completed streaming the asset. A button click, HTTP request, or redirect is not counted as a completed download. GitHub Releases and GitHub Actions artifact URLs bypass this service unless downloads are routed through the gateway. The service must therefore be connected to the public distribution URL/CDN before its counts represent all KIN-SYS downloads.
+A download requested through `/download/{package_family}/{version}` is counted only after the gateway has fully streamed the configured asset to the client. A button click, HTTP request, or redirect is not counted. Direct GitHub Releases and GitHub Actions artifact URLs bypass this service. The public download links must point to the gateway before its counts represent all KIN-SYS downloads.
 
 ## Deployment registration boundary
 
