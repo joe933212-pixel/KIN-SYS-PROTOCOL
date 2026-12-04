@@ -46,6 +46,12 @@ class DeploymentOnboardingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "separate authorised package"):
             self.institution("sovereign")
 
+    def test_other_package_families_are_not_enabled_in_institutional_installer(self):
+        for profile in ("personal", "enterprise"):
+            with self.subTest(profile=profile):
+                with self.assertRaisesRegex(ValueError, "institutional reference package"):
+                    self.institution(profile)
+
     def test_cannot_register_minah_before_institution(self):
         with self.assertRaisesRegex(ValueError, "institution registration"):
             self.minah()
