@@ -41,10 +41,8 @@ def _clean(value: Any, field: str, limit: int = 160) -> str:
 class DeploymentOnboarding:
     """Persist onboarding state and one deployment identity in local SQLite."""
 
-    def __init__(self, database: str | Path, key_file: str | Path):
+    def __init__(self, database: str | Path):
         self.database = str(database)
-        self.key_file = Path(key_file)
-        self.key_file.parent.mkdir(parents=True, exist_ok=True)
         Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript("""
@@ -149,8 +147,6 @@ class DeploymentOnboarding:
             row = db.execute("SELECT * FROM onboarding WHERE singleton=1").fetchone()
             if row is None or row["status"] != "READY":
                 raise ValueError("Complete institution and MINAH onboarding before activation.")
-            if self.key_file.exists():
-                raise ValueError("A deployment key file already exists. Do not overwrite it automatically.")
             secret = secrets.token_urlsafe(32)
             key_id = "KS-KEY-" + uuid.uuid4().hex.upper()
             digest = hashlib.sha256(secret.encode("utf-8")).hexdigest()
