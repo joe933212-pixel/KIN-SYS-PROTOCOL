@@ -8,6 +8,18 @@ The installed application is the installer and operator entry point for a locall
 
 This specification extends the existing installable Windows shell. It does not authorise changes to `main`, merge the installer PR, or publish a release.
 
+## Current implementation status (PR #12)
+
+The current Windows institutional reference package now contains a first-run wizard that persists and resumes local institution/deployment setup, records a declared MINAH owner/mandate/authority boundary, creates a unique Deployment ID, and issues a random 256-bit one-time bootstrap bearer key. Only the key digest and fingerprint are persisted; plaintext is shown once and is not stored by the onboarding module. Key rotation invalidates the prior key and retains its revocation record.
+
+This is an initial local bootstrap credential, **not** the final asymmetric deployment key-pair design described below. It is not backed by TPM/HSM custody, does not prove possession to a central registry, and does not constitute production institutional authentication or legal authority.
+
+A separate telemetry service and HTTPS download proxy now support completed-transfer counts by UTC day, country, package family and version, plus pseudonymous deployment registration and aggregate reporting. The service is not yet hosted, public downloads are not yet routed through it, and the desktop installer does not yet send remote deployment registrations. Therefore central download and deployment metrics are not yet live.
+
+The wizard currently records declared institution and MINAH information in a local reference store. It does not yet call the existing authenticated institutional onboarding/MINAH domain services, because those require trusted institutional sessions, authority resolution and evidence verification. Live external MINAH connectivity, CEE/IVM deployment binding validation, protected asymmetric keys, central deployment registration/heartbeats, maintainer dashboard, and separate personal/enterprise/sovereign package outputs remain release gates.
+
+The Windows installer in this PR is restricted to the institutional reference package family. Personal, enterprise and sovereign editions must be separate package builds; sovereign capabilities are not included here.
+
 ## Product flow
 
 1. Install the package and initialise its local data directory.
