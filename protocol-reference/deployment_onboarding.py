@@ -151,9 +151,7 @@ class DeploymentOnboarding:
             key_id = "KS-KEY-" + uuid.uuid4().hex.upper()
             digest = hashlib.sha256(secret.encode("utf-8")).hexdigest()
             fingerprint = hashlib.sha256(("KIN-SYS-DEPLOYMENT-KEY:" + secret).encode("utf-8")).hexdigest()
-            self.key_file.write_text(secret + "\n", encoding="utf-8")
             try:
-                self.key_file.chmod(0o600)
             except OSError:
                 pass
             db.execute("""INSERT INTO deployment_credential VALUES (?,?,?,?,NULL)""",
@@ -183,8 +181,6 @@ class DeploymentOnboarding:
             fingerprint = hashlib.sha256(("KIN-SYS-DEPLOYMENT-KEY:" + secret).encode("utf-8")).hexdigest()
             db.execute("UPDATE deployment_credential SET revoked_at=? WHERE key_id=?", (_now(), row["key_id"]))
             db.execute("INSERT INTO deployment_credential VALUES (?,?,?,?,NULL)", (key_id, digest, fingerprint, _now()))
-            self.key_file.write_text(secret + "\n", encoding="utf-8")
-            try: self.key_file.chmod(0o600)
             except OSError: pass
         result = self.status()
         result["one_time_key"] = secret
