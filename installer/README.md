@@ -18,3 +18,12 @@ The installer is a per-user Windows x64 desktop application. It bundles the exis
 This first installable milestone packages the existing synthetic reference sandbox. It is not an institution-ready production deployment: identity and authority are synthetic, MINAH is deterministic/mock, external effects are disabled, and the service is loopback-only. Do not use real personal, confidential, or financial data.
 
 The installer is unsigned until the project obtains and configures a code-signing certificate. CI produces a SHA-256 checksum; users should verify it before running the installer.
+
+
+## Deployment identity and telemetry
+
+The local onboarding record stores a Deployment ID, deployment profile, declared jurisdiction, MINAH configuration, key fingerprint and a digest of the active bootstrap key. Key rotation revokes the previous credential and preserves its revocation record. The bootstrap credential is a local reference bearer key, not an asymmetric signing key; it is not a production key-custody solution.
+
+The separate `services/telemetry_service.py` component aggregates completed downloads by UTC day, country, package family and version, and registered deployments by pseudonymous Deployment ID. It does not store user identities or IP addresses. It is not automatically hosted or connected to GitHub downloads in this build. A trusted download gateway/CDN and an explicit deployment-registration client must be configured before central metrics are populated.
+
+The Windows package offers personal, enterprise and institutional profiles. Sovereign capabilities are not included; they require a separate authorised package.
