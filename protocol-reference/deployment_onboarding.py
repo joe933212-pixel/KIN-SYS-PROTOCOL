@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-PROFILES = {"personal", "enterprise", "institutional"}
+PROFILES = {"institutional"}
 COUNTRIES = {
     "UG": "Uganda", "KE": "Kenya", "TZ": "Tanzania", "RW": "Rwanda",
     "BI": "Burundi", "SS": "South Sudan", "ET": "Ethiopia", "OTHER": "Other",
@@ -113,7 +113,7 @@ class DeploymentOnboarding:
         if profile == "sovereign":
             raise ValueError("Sovereign deployment requires its separate authorised package.")
         if profile not in PROFILES:
-            raise ValueError("Select a supported package profile: personal, enterprise or institutional.")
+            raise ValueError("This installer is the institutional reference package. Personal, enterprise and sovereign editions are separate package builds.")
         name = _clean(payload.get("institution_name"), "institution_name")
         country = _clean(payload.get("country_code"), "country_code", 8).upper()
         if country not in COUNTRIES:
