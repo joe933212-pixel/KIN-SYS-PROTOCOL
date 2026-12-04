@@ -181,7 +181,6 @@ class DeploymentOnboarding:
             fingerprint = hashlib.sha256(("KIN-SYS-DEPLOYMENT-KEY:" + secret).encode("utf-8")).hexdigest()
             db.execute("UPDATE deployment_credential SET revoked_at=? WHERE key_id=?", (_now(), row["key_id"]))
             db.execute("INSERT INTO deployment_credential VALUES (?,?,?,?,NULL)", (key_id, digest, fingerprint, _now()))
-            except OSError: pass
         result = self.status()
         result["one_time_key"] = secret
         result["key_warning"] = "The previous key is no longer valid. Copy this replacement now."
