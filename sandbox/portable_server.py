@@ -72,7 +72,9 @@ class PortableSandboxApplication:
         path = environ.get("PATH_INFO", "/")
         method = environ.get("REQUEST_METHOD", "GET").upper()
 
-        if path in {"/", "/dashboard"} and method == "GET":
+        if path in {"/", "/dashboard"}:
+            if method != "GET":
+                return self._json(start_response, 405, {"error": {"code": "METHOD_NOT_ALLOWED", "message": "Use GET for the workspace."}})
             if not self.onboarding.status()["onboarded"]:
                 start_response("302 Found", [("Location", "/onboarding"), ("Cache-Control", "no-store"), ("Content-Length", "0")])
                 return [b""]
