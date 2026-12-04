@@ -104,3 +104,17 @@ Do not advertise this as complete until:
 - installer installation, first launch, onboarding, restart/resume, upgrade, uninstall/data-retention, and smoke tests pass on Windows.
 
 No production deployment, telemetry collection, or remote tracking endpoint is enabled by this specification alone.
+
+
+## Trusted institutional-domain integration seam (next build increment)
+
+The desktop runtime now has a dedicated `TrustedInstitutionalOnboardingBridge` adapter in `protocol-reference/institutional_onboarding_bridge.py`. It is designed to submit institution, jurisdiction, MINAH deployment, and runtime-binding records through the existing `InstitutionalOnboardingAdministration` facade.
+
+The bridge does not create identity or authority. A deployment host must inject:
+- a trusted session-context provider that returns the tenant and actor assertion from the authenticated institutional session;
+- an evidence-reference provider that returns references resolvable by the configured trusted evidence verifier; and
+- the existing institutional onboarding administration service, backed by the institutional registry and authority resolver.
+
+The browser/local onboarding form cannot supply tenant IDs, actor assertions, or evidence-verification results. The bridge rejects session context embedded in submitted domain records and fails closed when trusted providers are absent. The local installer currently does not ship a production institutional session provider or evidence connector, so this seam is testable but not yet a live institutional identity integration. A local onboarding record remains a declaration, not a verified institution or authorised MINAH.
+
+This is an integration boundary, not a claim of production readiness. The next work is to implement institution-selected OIDC login and trusted grant/evidence adapters, then wire those adapters into the packaged runtime without placing client secrets or private keys in the desktop UI or telemetry service.
