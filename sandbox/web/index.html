@@ -20,6 +20,7 @@
 </header>
 <main class="wrap">
   <div class="banner"><strong>Sandbox boundary.</strong> This is a local synthetic test environment, not a production deployment. Identity and authority checks are simulated, MINAH is deterministic/mock, and no bank, payment rail, government registry, legal source, external AI model or remote institution is contacted. A PASSED decision is not a real-world approval or proof that an external effect occurred.</div>
+  <section class="card" id="deploymentCard" style="margin-bottom:18px"><h2>Local deployment identity</h2><div id="deploymentSummary" class="muted">Loading deployment record…</div><p class="muted"><a href="/onboarding">Open onboarding / deployment setup</a> · Deployment records and keys remain on this computer in this reference build.</p></section>
   <div class="grid">
     <section class="card">
       <h2>Governed instruction</h2>
@@ -134,7 +135,7 @@ async function inspect(){
 $("submit").addEventListener("click",()=>submit(false));
 $("deny").addEventListener("click",()=>submit(true));
 $("inspect").addEventListener("click",inspect);
-(async()=>{try{const health=await request("/system/health");$("health").textContent=health.status||"ALIVE";setStatus("Sandbox ready · synthetic mode","pass")}catch(e){$("health").textContent="Unavailable";setStatus("Sandbox health check failed: "+e.message,"fail")}})();
+(async()=>{try{const deployment=await request("/deployment/status");$("deploymentSummary").textContent=deployment.onboarded?"Deployment ID: "+deployment.deployment_id+" · Profile: "+deployment.profile+" · Status: "+deployment.status+" · MINAH: "+(deployment.minah?.name||"not registered"):"No active deployment. Complete first-run onboarding.";const health=await request("/system/health");$("health").textContent=health.status||"ALIVE";setStatus("Sandbox ready · synthetic mode","pass")}catch(e){$("health").textContent="Unavailable";$("deploymentSummary").textContent="Deployment record unavailable: "+e.message;setStatus("Sandbox health check failed: "+e.message,"fail")}})();
 </script>
 </body>
 </html>
