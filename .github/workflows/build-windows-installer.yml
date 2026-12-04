@@ -7,6 +7,8 @@ on:
       - feat/kin-sys-windows-installable-app
     tags:
       - "v*"
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -64,7 +66,8 @@ jobs:
       - name: Create installer
         shell: pwsh
         run: |
-          $compiler = "`$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $compiler = Join-Path $pf86 'Inno Setup 6\ISCC.exe'
           & $compiler "/DPayloadDir=build\payload" "installer\KIN-SYS-Setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
           $installer = "build/installer/KIN-SYS-Setup-Windows-x64.exe"
