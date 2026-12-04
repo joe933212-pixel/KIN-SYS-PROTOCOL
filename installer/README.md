@@ -26,4 +26,4 @@ The local onboarding record stores a Deployment ID, deployment profile, declared
 
 The separate `services/telemetry_service.py` component aggregates completed downloads by UTC day, country, package family and version, and registered deployments by pseudonymous Deployment ID. It does not store user identities or IP addresses. It is not automatically hosted or connected to GitHub downloads in this build. A trusted download gateway/CDN and an explicit deployment-registration client must be configured before central metrics are populated.
 
-The Windows package offers personal, enterprise and institutional profiles. Sovereign capabilities are not included; they require a separate authorised package.
+This Windows installer is the institutional reference package. Personal and enterprise editions must be built as separate packages with their own capability sets. Sovereign capabilities are not included; they require a separate authorised package and deployment controls.
