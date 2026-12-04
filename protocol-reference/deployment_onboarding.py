@@ -89,7 +89,7 @@ class DeploymentOnboarding:
             db.close()
 
     def status(self) -> dict[str, Any]:
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("SELECT * FROM onboarding WHERE singleton=1").fetchone()
             credential = db.execute("SELECT key_id,key_fingerprint,created_at,revoked_at FROM deployment_credential WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").fetchone()
         if row is None:
@@ -121,7 +121,7 @@ class DeploymentOnboarding:
         sector = _clean(payload.get("sector"), "sector", 80)
         reference = _clean(payload.get("institution_reference"), "institution_reference")
         deployment_id = "KS-DEP-" + uuid.uuid4().hex.upper()
-        with self._connect() as db:
+        with self._connection() as db:
             existing = db.execute("SELECT status FROM onboarding WHERE singleton=1").fetchone()
             if existing:
                 raise ValueError("This installation already has an onboarding record. Use the deployment administration process to change it.")
@@ -141,7 +141,7 @@ class DeploymentOnboarding:
         if not isinstance(boundaries, list) or not boundaries or len(boundaries) > 20:
             raise ValueError("Provide at least one and no more than 20 authority boundaries.")
         clean_boundaries = [_clean(item, "boundary", 180) for item in boundaries]
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("SELECT status FROM onboarding WHERE singleton=1").fetchone()
             if row is None:
                 raise ValueError("Complete institution registration first.")
@@ -153,7 +153,7 @@ class DeploymentOnboarding:
         return self.status()
 
     def activate(self) -> dict[str, Any]:
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("SELECT * FROM onboarding WHERE singleton=1").fetchone()
             if row is None or row["status"] != "READY":
                 raise ValueError("Complete institution and MINAH onboarding before activation.")
@@ -173,12 +173,12 @@ class DeploymentOnboarding:
         if not isinstance(supplied, str) or not supplied:
             return False
         digest = hashlib.sha256(supplied.encode("utf-8")).hexdigest()
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("SELECT key_digest,revoked_at FROM deployment_credential WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").fetchone()
         return bool(row and row["revoked_at"] is None and secrets.compare_digest(digest, row["key_digest"]))
 
     def rotate_key(self) -> dict[str, Any]:
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("SELECT key_id FROM deployment_credential WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").fetchone()
             if row is None:
                 raise ValueError("Activate the deployment before rotating its key.")
