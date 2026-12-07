@@ -361,3 +361,26 @@ The check is performed in the same transaction as the target mutation. SQLite us
 The service and its `InstitutionalAuthorityResolver` must use the same trusted clock source. The checked timestamp is captured after evidence verification and immediately before persistence. This closes the registry-level stale-grant/revocation race for these reference adapters; it does not make a caller-controlled clock trustworthy.
 
 The low-level persistence methods retain optional authorization context for separately controlled bootstrap and migration ceremonies. They are internal persistence APIs, not tenant-facing administrative endpoints. Calling them directly without the application service bypasses the delegated-authority gate and must be prohibited by production application architecture and database permissions. PostgreSQL RLS and the authenticated tenant context remain required; this change does not replace database least privilege or independent security review.
+
+
+## Evidence receipt context binding (2026-12-07)
+
+The trust-administration service now binds every durable evidence verification request to
+the exact local operator and delegated authority used for the mutation. The verifier
+context includes actor reference, authority reference, authority grant ID/version and
+canonical grant reference, required action role, tenant, institution, resource type/ID,
+action, subject digest and expected target version.
+
+The service computes a SHA-256 digest over the canonical context and requires the
+evidence-verifier receipt to return the same `context_digest`, alongside its durable
+verification reference and evidence digest. A receipt from another actor, grant version,
+role, target resource or expected version therefore cannot be reused without failing
+the context-digest comparison.
+
+This is a contract hardening, not an implementation of a production evidence service.
+The injected verifier remains trusted to validate the underlying evidence and durably
+record the context it attests; the service checks that the returned receipt binds the
+exact context it supplied. Production receipts should be independently signed or
+retrievable from an immutable evidence service, with authenticated verifier identity,
+retention controls and verification-key governance. A digest alone is not a signature,
+does not prove the underlying evidence is true, and does not establish legal authority.
