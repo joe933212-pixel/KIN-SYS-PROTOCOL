@@ -2,6 +2,7 @@
 """Tests for authority-gated institutional trust administration."""
 from __future__ import annotations
 
+import hashlib
 import os
 import tempfile
 import unittest
@@ -57,7 +58,7 @@ class StubEvidenceVerifier:
         if self.on_verify is not None:
             self.on_verify(evidence_ref, context)
         suffix = str(len(self.calls))
-        context_digest = "sha256:" + __import__("hashlib").sha256(
+        context_digest = "sha256:" + hashlib.sha256(
             canonical_grant_bytes(context)
         ).hexdigest()
         if self.context_digest_override is not None:
