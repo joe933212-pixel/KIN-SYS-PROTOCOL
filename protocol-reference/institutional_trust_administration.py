@@ -27,10 +27,16 @@ class InstitutionalTrustAdministrationError(ValueError):
 
 
 class TrustEvidenceVerifier(Protocol):
-    """Resolve and verify durable institutional approval evidence."""
+    """Resolve and verify durable institutional approval evidence.
+
+    A successful receipt must attest the exact canonical context supplied by
+    the caller and return its context_digest with durable verification and
+    evidence references. Implementations must retain that context with the
+    receipt; the service independently compares the returned digest.
+    """
 
     def verify(self, evidence_ref: str, *, context: dict[str, Any]) -> dict[str, Any]:
-        """Return verified=True, the same evidence_ref, a receipt ref and digest."""
+        """Return verified, matching evidence_ref, receipt ref, evidence digest and context_digest."""
 
 
 ROLE_BY_ACTION = {
