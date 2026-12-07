@@ -239,16 +239,30 @@ class InstitutionalTrustAdministration:
         expected_version: str | None = None,
     ) -> dict[str, str]:
         source_ref = self._required(evidence_ref, "TRUST_ADMIN_EVIDENCE_REQUIRED")
+        required_role = ROLE_BY_ACTION.get(action)
+        if required_role is None:
+            raise InstitutionalTrustAdministrationError(
+                "TRUST_ADMIN_ACTION_UNSUPPORTED"
+            )
         context = {
             "purpose": "INSTITUTIONAL_TRUST_ADMINISTRATION",
             "tenant_id": tenant_id,
             "institution_id": principal["institution_id"],
+            "actor_ref": principal["actor_ref"],
+            "authority_ref": principal["authority_ref"],
+            "authority_grant_id": principal["grant_id"],
+            "authority_grant_version": principal["grant_version"],
+            "authority_grant_ref": principal["grant_ref"],
+            "required_role": required_role,
             "resource_type": resource_type,
             "resource_id": resource_id,
             "action": action,
             "subject_digest": self._subject_digest(subject),
             "expected_version": expected_version,
         }
+        context_digest = "sha256:" + hashlib.sha256(
+            canonical_grant_bytes(context)
+        ).hexdigest()
         try:
             receipt = self._evidence.verify(source_ref, context=context)
         except Exception as exc:
@@ -263,14 +277,17 @@ class InstitutionalTrustAdministration:
             )
         verification_ref = receipt.get("verification_ref")
         digest = receipt.get("evidence_digest")
+        attested_context_digest = receipt.get("context_digest")
         if (not isinstance(verification_ref, str) or not verification_ref.strip()
-                or not isinstance(digest, str) or not self._DIGEST.fullmatch(digest)):
+                or not isinstance(digest, str) or not self._DIGEST.fullmatch(digest)
+                or attested_context_digest != context_digest):
             raise InstitutionalTrustAdministrationError(
                 "TRUST_ADMIN_EVIDENCE_RECEIPT_INVALID"
             )
         return {
             "verification_ref": verification_ref,
             "evidence_digest": digest,
+            "context_digest": context_digest,
         }
 
     @staticmethod
