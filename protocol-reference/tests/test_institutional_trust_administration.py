@@ -9,7 +9,7 @@ import unittest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from institutional_grant_provenance import sign_authority_grant
+from institutional_grant_provenance import canonical_grant_bytes, sign_authority_grant
 from institutional_trust_administration import (
     InstitutionalTrustAdministration,
     InstitutionalTrustAdministrationError,
@@ -48,6 +48,7 @@ class StubEvidenceVerifier:
         self.calls = []
         self.reject = False
         self.on_verify = None
+        self.context_digest_override = None
 
     def verify(self, evidence_ref, *, context):
         self.calls.append((evidence_ref, dict(context)))
@@ -56,11 +57,17 @@ class StubEvidenceVerifier:
         if self.on_verify is not None:
             self.on_verify(evidence_ref, context)
         suffix = str(len(self.calls))
+        context_digest = "sha256:" + __import__("hashlib").sha256(
+            canonical_grant_bytes(context)
+        ).hexdigest()
+        if self.context_digest_override is not None:
+            context_digest = self.context_digest_override
         return {
             "verified": True,
             "evidence_ref": evidence_ref,
             "verification_ref": "verification:" + evidence_ref + ":" + suffix,
             "evidence_digest": "sha256:" + ("a" * 64),
+            "context_digest": context_digest,
         }
 
 
@@ -219,6 +226,36 @@ class InstitutionalTrustAdministrationTests(unittest.TestCase):
             event["evidence_ref"], result["evidence_verification_ref"],
         )
         self.assertNotEqual(event["actor_ref"], "caller-supplied-actor")
+
+    def test_evidence_receipt_binds_operator_and_exact_authority_grant_version(self):
+        self.authority.principal["roles"] = ["authority_grant_issuer"]
+        self.admin.create_grant_version(
+            tenant_id="tenant-a", grant=self.local_grant(),
+            actor_assertion={"signed": "local"}, event_id="evidence-context-binding",
+            evidence_ref="evidence:context-binding",
+        )
+        context = self.evidence.calls[-1][1]
+        self.assertEqual(context["actor_ref"], "actor:local-admin")
+        self.assertEqual(context["authority_grant_id"], "LOCAL-ADMIN")
+        self.assertEqual(context["authority_grant_version"], "1")
+        self.assertEqual(context["authority_grant_ref"], "LOCAL-ADMIN@1")
+        self.assertEqual(context["required_role"], "authority_grant_issuer")
+        self.assertEqual(context["resource_type"], "authority_grant")
+        self.assertEqual(context["resource_id"], "LOCAL-01")
+
+    def test_evidence_receipt_with_reused_or_wrong_context_digest_is_rejected(self):
+        self.authority.principal["roles"] = ["authority_grant_issuer"]
+        self.evidence.context_digest_override = "sha256:" + ("0" * 64)
+        with self.assertRaisesRegex(
+            InstitutionalTrustAdministrationError,
+            "TRUST_ADMIN_EVIDENCE_RECEIPT_INVALID",
+        ):
+            self.admin.create_grant_version(
+                tenant_id="tenant-a", grant=self.local_grant(),
+                actor_assertion={"signed": "local"}, event_id="bad-context-receipt",
+                evidence_ref="evidence:bad-context-receipt",
+            )
+        self.assertIsNone(self.registry.load_grant("tenant-a", "LOCAL-01"))
 
     def test_missing_role_and_untrusted_assertion_do_not_mutate_registry(self):
         with self.assertRaisesRegex(
